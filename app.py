@@ -40,6 +40,27 @@ df = load_data()
 
 
 # --------------------------------------------------
+# LDA TOPIC NAMES
+# --------------------------------------------------
+
+topic_labels = {
+    1: "Culture, Education & Society",
+    2: "Health & Research",
+    3: "Politics & Governance",
+    4: "Punjab & Regional Affairs",
+    5: "Crime & Public Safety"
+}
+
+topic_descriptions = {
+    1: "Stories involving culture, education, books, entertainment and social life.",
+    2: "Stories involving health, scientific studies, research and medical developments.",
+    3: "Stories involving political parties, government, public administration and elections.",
+    4: "Stories involving Punjab, regional affairs, Punjabi culture and public issues.",
+    5: "Stories involving policing, crime, families and local incidents."
+}
+
+
+# --------------------------------------------------
 # SIDEBAR NAVIGATION
 # --------------------------------------------------
 
@@ -199,8 +220,6 @@ elif page == "News Topic Explorer":
         "automatically discovered using Latent Dirichlet Allocation (LDA)."
     )
 
-    # Train LDA model
-
     @st.cache_resource
     def create_lda_model(texts):
 
@@ -230,39 +249,6 @@ elif page == "News Topic Explorer":
         tuple(df["cleaned_text"].fillna(""))
     )
 
-    # Human-readable interpretations of LDA topics
-
-    topic_labels = {
-        1: "Culture, Education & Society",
-        2: "Health & Research",
-        3: "Politics & Governance",
-        4: "Punjab & Regional Affairs",
-        5: "Crime & Public Safety"
-    }
-
-    topic_descriptions = {
-        1: (
-            "Stories involving culture, education, books, "
-            "entertainment and social life."
-        ),
-        2: (
-            "Stories involving health, scientific studies, "
-            "research and medical developments."
-        ),
-        3: (
-            "Stories involving political parties, government, "
-            "public administration and elections."
-        ),
-        4: (
-            "Stories involving Punjab, regional affairs, "
-            "Punjabi culture and public issues."
-        ),
-        5: (
-            "Stories involving policing, crime, families "
-            "and local incidents."
-        )
-    }
-
     # Overview metrics
 
     col1, col2 = st.columns(2)
@@ -272,7 +258,7 @@ elif page == "News Topic Explorer":
 
     st.divider()
 
-    # Topic selection
+    # Select topic
 
     selected_topic = st.selectbox(
         "Explore a news theme",
@@ -288,7 +274,7 @@ elif page == "News Topic Explorer":
 
     st.write(topic_descriptions[selected_topic])
 
-    # Topic keywords
+    # Display keywords
 
     feature_names = vectorizer.get_feature_names_out()
 
@@ -307,21 +293,9 @@ elif page == "News Topic Explorer":
 
     st.divider()
 
-    # Category filtering
+    # Find articles associated with selected topic
 
-    st.subheader("Explore Related Articles")
-
-    category_options = (
-        ["All Categories"]
-        + sorted(df["category"].dropna().unique().tolist())
-    )
-
-    selected_category = st.selectbox(
-        "Filter by newspaper category",
-        category_options
-    )
-
-    # Get association weights for selected topic
+    st.subheader("Articles Associated with This Topic")
 
     results = df.copy()
 
@@ -329,54 +303,40 @@ elif page == "News Topic Explorer":
         :, selected_topic - 1
     ]
 
-    if selected_category != "All Categories":
-
-        results = results[
-            results["category"] == selected_category
-        ]
-
     results = results.sort_values(
         "topic_weight",
         ascending=False
     )
 
     st.write(
-        f"**{len(results)} articles available for this filter**"
+        f"Showing the top {min(10, len(results))} "
+        "articles most strongly associated with this theme."
     )
 
-    if results.empty:
+    for _, article in results.head(10).iterrows():
 
-        st.info(
-            "No articles match the selected category."
-        )
+        with st.container(border=True):
 
-    else:
+            st.markdown(
+                f"**{article['headline']}**"
+            )
 
-        for _, article in results.head(10).iterrows():
+            st.caption(
+                str(article["publication_date"].date())
+            )
 
-            with st.container(border=True):
+            st.write(
+                "Topic association:",
+                f"{article['topic_weight']:.1%}"
+            )
 
-                st.markdown(
-                    f"**{article['headline']}**"
-                )
+            st.write(
+                str(article["article_text"])[:350] + "..."
+            )
 
-                st.caption(
-                    f"{article['publication_date'].date()} "
-                    f"· {article['category']}"
-                )
-
-                st.write(
-                    "Topic association:",
-                    f"{article['topic_weight']:.1%}"
-                )
-
-                st.write(
-                    str(article["article_text"])[:350] + "..."
-                )
-
-                st.markdown(
-                    f"[Read Original Article]({article['url']})"
-                )
+            st.markdown(
+                f"[Read Original Article]({article['url']})"
+            )
 
     st.divider()
 
@@ -463,15 +423,18 @@ elif page == "Data Analysis":
         edgecolor="black"
     )
 
-    ax.set_xlabel("LDA Topic")
+    ax.set_xlabel("Discovered News Theme")
     ax.set_ylabel("Number of Articles")
+
+    ax.set_xticks(range(len(topic_counts)))
 
     ax.set_xticklabels(
         [
-            topic_labels if False else f"Topic {i}"
+            topic_labels[i]
             for i in topic_counts.index
         ],
-        rotation=0
+        rotation=25,
+        ha="right"
     )
 
     plt.tight_layout()
